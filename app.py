@@ -42,8 +42,11 @@ st.caption("Built for International Finance (FINC 470). Official sources only; e
            "Prepared as a demand read for sellers of construction equipment, power tools and HVAC products.")
 
 c1, c2, c3 = st.columns([2, 2, 3])
-c1.metric("Last successful refresh (all series passed)", m.fmt_ts(state.get("last_success")))
-c2.metric("Last refresh attempt", m.fmt_ts(state.get("last_attempt")))
+ph1, ph2 = c1.empty(), c2.empty()
+def show_times():
+    ph1.metric("Last successful refresh (all series passed)", m.fmt_ts(state.get("last_success")))
+    ph2.metric("Last refresh attempt", m.fmt_ts(state.get("last_attempt")))
+show_times()
 with c3:
     if st.button("Refresh data", help="Checks every source now, validates it and updates the charts. Shared 5-minute cooldown protects the data providers."):
         with st.spinner("Checking sources..."):
@@ -51,7 +54,7 @@ with c3:
         if entry is None:
             st.warning(f"A refresh ran recently. Please wait {wait} s before checking again (shared cooldown protects the data providers).")
         else:
-            state = S["state"]
+            state = S["state"]; show_times()
             msg = {"SUCCESS_UPDATED": ("success", "All sources checked and validated. New or revised observations were loaded."),
                    "SUCCESS_NO_NEW_DATA": ("success", "All sources checked and validated. The sources have released no new observations."),
                    "FAILED_PARTIAL": ("error", "Some sources failed validation or could not be reached. Their last verified data are kept and flagged below; the success timestamp did not advance."),
