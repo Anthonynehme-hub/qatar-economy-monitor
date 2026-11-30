@@ -15,6 +15,7 @@ jobs:
       - run: pip install requests
       - name: Retrieve, validate and store data
         id: refresh
+        shell: bash
         run: python refresh.py scheduled | tee refresh_output.txt
         continue-on-error: true
       - name: Commit updated data file (also records a no-change success)
