@@ -14,7 +14,7 @@ ODS = "https://www.data.gov.qa/api/explore/v2.1/catalog/datasets/{id}/records"
 ODS_PAGE = "https://www.data.gov.qa/explore/dataset/{id}/"
 IMF = "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,{flow}/{key}"
 WB = "https://api.worldbank.org/v2/country/QAT/indicator/{code}"
-BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/{sid}"
+BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 GDP_ID = "estimates-of-quarterly-gross-domestic-product-by-economic-activities-at-constant-prices-2018-100-in"
 FISCAL_ID = "fiscal-performance"
 EXPORT_ID = "export-qe-dataset"
@@ -69,11 +69,14 @@ SERIES = {
 }
 
 # ---------------------------------------------------------------- fetchers
-def _get(url, params=None, headers=None, tries=3):
+def _get(url, params=None, headers=None, tries=3, json_body=None):
     last = None
     for i in range(tries):
         try:
-            r = requests.get(url, params=params, headers={**UA, **(headers or {})}, timeout=40)
+            if json_body is not None:
+                r = requests.post(url, json=json_body, headers={**UA, **(headers or {})}, timeout=40)
+            else:
+                r = requests.get(url, params=params, headers={**UA, **(headers or {})}, timeout=40)
             r.raise_for_status()
             return r
         except Exception as e:  # noqa: BLE001
@@ -122,7 +125,8 @@ def bls_cpi(series_id="CUUR0000SA0", start=2019):
     """US CPI-U (all items, not seasonally adjusted) from the BLS public API, in 3-year windows (the keyless limit)."""
     out, y = {}, start
     while y <= now().year:
-        j = _get(BLS.format(sid=series_id), params={"startyear": y, "endyear": min(y + 2, now().year)}).json()
+        body = {"seriesid": [series_id], "startyear": str(y), "endyear": str(min(y + 2, now().year))}
+        j = _get(BLS, json_body=body).json()   # POST: the GET form ignores the year range
         if j.get("status") != "REQUEST_SUCCEEDED":
             raise RuntimeError(f"BLS: {j.get('message')}")
         for r in j["Results"]["series"][0]["data"]:
