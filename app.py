@@ -136,7 +136,7 @@ if pe: bits.append(f"**Government spending.** Total expenditure changed {ve:+.1f
 if pl: bits.append(f"**LNG.** Export volume was {state['series']['lng']['points'][-1]['level']:.1f} million tonnes in {pl}, roughly flat since 2020. Annual data end before the latest GDP quarter, so they cannot explain the latest GDP swing.")
 if pi: bits.append(f"**Riyal at home.** Headline CPI inflation was {vi:+.2f}% y/y in {pi}. Positive inflation means a fixed amount of riyals buys less at home.")
 bits.append("**Riyal abroad.** The riyal is pegged to the US dollar (3.64 QAR per 1 USD, [QCB](https://www.qcb.gov.qa/en/pages/exchangerates.aspx)), so its external purchasing power moves with the dollar and with partners' inflation. "
-            "A higher effective-rate index means a stronger riyal in trade-weighted terms. The RER is the annual World Bank index; the monthly line is the nominal index, which ignores inflation differences.")
+            "A higher effective-rate index means a stronger riyal in trade-weighted terms. The real exchange rate shown is derived against the US dollar from the two countries' CPIs, because no published real effective rate exists for Qatar; the effective-rate line is the nominal IMF index, which ignores inflation differences.")
 bits.append("**How to read this.** Series that move together here (spending, construction, GDP) are co-movements. They are consistent with demand links but do not prove causation, and the gaps in release timing mean the latest points describe different periods.")
 st.markdown("\n\n".join(bits))
 
@@ -154,7 +154,7 @@ st.header("4. The riyal's purchasing power")
 chart(["cpi"], "cpi"); facts("cpi")
 chart(["reer"], "reer", zero=False); facts("reer")
 chart(["neer"], "neer", zero=False); facts("neer")
-st.info("Peg note: the riyal is pegged to the US dollar at 3.64 QAR per 1 USD (quotation: QAR per USD). A bilateral QAR/USD line would be flat, so the charts above use effective exchange rates. "
+st.info("Peg note: the riyal is pegged to the US dollar at 3.64 QAR per 1 USD (quotation: QAR per USD). A bilateral QAR/USD line would be flat, so the charts show a real rate against the dollar (derived from CPIs) and the nominal effective rate. "
         "The real rate (RER) is the nominal rate adjusted for relative inflation; an increase means real appreciation (riyal stronger, exports less price-competitive).")
 
 # ------------------------------------------------------------------ audit

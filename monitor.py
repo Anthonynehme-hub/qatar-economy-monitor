@@ -14,6 +14,7 @@ ODS = "https://www.data.gov.qa/api/explore/v2.1/catalog/datasets/{id}/records"
 ODS_PAGE = "https://www.data.gov.qa/explore/dataset/{id}/"
 IMF = "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,{flow}/{key}"
 WB = "https://api.worldbank.org/v2/country/QAT/indicator/{code}"
+BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/{sid}"
 GDP_ID = "estimates-of-quarterly-gross-domestic-product-by-economic-activities-at-constant-prices-2018-100-in"
 FISCAL_ID = "fiscal-performance"
 EXPORT_ID = "export-qe-dataset"
@@ -55,11 +56,11 @@ SERIES = {
         transform="CPI General Index (2018=100); growth vs same month of previous year",
         scope="All items. Higher inflation means a fixed amount of riyals buys fewer goods at home",
         source="Qatar Open Data Portal: CPI by expenditure group, monthly (PSA)", url=ODS_PAGE.format(id=CPI_ID), table="dataset " + CPI_ID + ", group_code 0 (General Index)", stale_days=120),
-    "reer": dict(theme="Riyal purchasing power", title="Real effective exchange rate (annual, published)",
-        unit="index, 2010 = 100", freq="Annual", kind="level",
-        transform="None (level as published). Gaps are years the source has not published",
-        scope="Higher = the riyal is stronger in real terms against trading partners (real appreciation, lower external price competitiveness); lower = real depreciation",
-        source="World Bank WDI PX.REX.REER (built from IMF data)", url="https://data.worldbank.org/indicator/PX.REX.REER?locations=QA", table="indicator PX.REX.REER, Qatar", stale_days=900),
+    "reer": dict(theme="Riyal purchasing power", title="Real exchange rate vs the US dollar (derived)",
+        unit="index, Jan 2020 = 100", freq="Monthly", kind="level",
+        transform="100 x [Qatar CPI(t) / Qatar CPI(Jan 2020)] / [US CPI-U(t) / US CPI-U(Jan 2020)]. The riyal-dollar rate is fixed, so it cancels out and the index is the ratio of the two countries' price levels in a common currency",
+        scope="Substitute: no published real effective rate exists for Qatar (IMF EER holds the nominal index only; World Bank PX.REX.REER has no Qatar values). Increase = real appreciation (Qatari prices rising faster than US prices); decrease = real depreciation. Bilateral against the US only, not trade-weighted",
+        source="Qatar Open Data Portal CPI (PSA) and US Bureau of Labor Statistics CPI-U", url="https://data.bls.gov/timeseries/CUUR0000SA0", table="Qatar CPI General Index (dataset " + CPI_ID + ") and BLS series CUUR0000SA0", stale_days=120),
     "neer": dict(theme="Riyal purchasing power", title="Nominal effective exchange rate (monthly, IMF)",
         unit="index, 2010 = 100", freq="Monthly", kind="level",
         transform="None (level as published). Nominal, so it does not adjust for inflation differences and is not the RER",
@@ -116,6 +117,26 @@ def parse_sdmx(j):
 def wb_rows(code):
     j = _get(WB.format(code=code), params={"format": "json", "per_page": 200}).json()
     return j[1] or []
+
+def bls_cpi(series_id="CUUR0000SA0", start=2019):
+    """US CPI-U (all items, not seasonally adjusted) from the BLS public API, in 3-year windows (the keyless limit)."""
+    out, y = {}, start
+    while y <= now().year:
+        j = _get(BLS.format(sid=series_id), params={"startyear": y, "endyear": min(y + 2, now().year)}).json()
+        if j.get("status") != "REQUEST_SUCCEEDED":
+            raise RuntimeError(f"BLS: {j.get('message')}")
+        for r in j["Results"]["series"][0]["data"]:
+            if r["period"].startswith("M") and r["period"] != "M13" and r["value"] not in ("-", ""):
+                out[(int(r["year"]), int(r["period"][1:]))] = float(r["value"])
+        y += 3
+    return out
+
+def real_rate(qa, us, base=(2020, 1)):
+    """Bilateral real exchange rate index vs the USD with a fixed nominal rate: ratio of price levels, base month = 100."""
+    ks = sorted(k for k in qa if k in us)
+    if base not in qa or base not in us:
+        raise RuntimeError("base month missing in CPI data")
+    return [(f"{y}-{m:02d}", 100 * (qa[(y, m)] / qa[base]) / (us[(y, m)] / us[base])) for y, m in ks]
 
 # ---------------------------------------------------------------- transformations
 def yoy_quarterly(levels: dict[str, float]):
@@ -188,9 +209,9 @@ def build_all():
         rows = ods_rows(CPI_ID, where='group_code="0"')
         return {"cpi": [dict(period=p, value=v, level=l) for p, v, l in cpi_yoy(rows)]}
     def f_reer():
-        PUB["reer"] = "see source (World Bank WDI)"
-        rows = [r for r in wb_rows("PX.REX.REER") if r.get("value") is not None]
-        return {"reer": [dict(period=str(r["date"]), value=float(r["value"]), level=float(r["value"])) for r in sorted(rows, key=lambda r: r["date"])]}
+        PUB["reer"] = ods_modified(CPI_ID)
+        qa = {(int(r["year"]), MONTHS[str(r["month"])[:3].lower()]): float(r["cpi_index"]) for r in ods_rows(CPI_ID, where='group_code="0"')}
+        return {"reer": [dict(period=p, value=v, level=v) for p, v in real_rate(qa, bls_cpi())]}
     def f_neer():
         s = imf_series("EER", "QAT.NEER_IX_RY2010_ACW.M")
         obs = next(iter(s.values()))
@@ -202,7 +223,7 @@ def build_all():
 # ---------------------------------------------------------------- validation
 RANGES = {"gov_exp": (-40, 60), "nonhydro": (-40, 60), "construction": (-60, 100), "gdp": (-40, 60),
           "lng": (30, 130), "cpi": (-10, 30), "reer": (40, 200), "neer": (50, 250)}
-MIN_POINTS = {"gov_exp": 3, "nonhydro": 20, "construction": 20, "gdp": 20, "lng": 4, "cpi": 24, "reer": 10, "neer": 100}
+MIN_POINTS = {"gov_exp": 3, "nonhydro": 20, "construction": 20, "gdp": 20, "lng": 4, "cpi": 24, "reer": 24, "neer": 100}
 
 def validate(sid, points, previous=None):
     """Return list of problems (empty = passes)."""
