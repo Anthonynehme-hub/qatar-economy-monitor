@@ -44,8 +44,8 @@ st.caption("Built for International Finance (FINC 470). Official sources only; e
 c1, c2, c3 = st.columns([2, 2, 3])
 ph1, ph2 = c1.empty(), c2.empty()
 def show_times():
-    ph1.metric("Last successful refresh (all series passed)", m.fmt_ts(state.get("last_success")))
-    ph2.metric("Last refresh attempt", m.fmt_ts(state.get("last_attempt")))
+    ph1.markdown("**Last successful refresh (all series passed)**\n\n#### " + m.fmt_ts(state.get("last_success")))
+    ph2.markdown("**Last refresh attempt**\n\n#### " + m.fmt_ts(state.get("last_attempt")))
 show_times()
 with c3:
     if st.button("Refresh data", help="Checks every source now, validates it and updates the charts. Shared 5-minute cooldown protects the data providers."):
