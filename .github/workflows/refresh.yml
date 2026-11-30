@@ -1,0 +1,28 @@
+name: Daily data refresh
+on:
+  schedule:
+    - cron: "17 3 * * *"      # 03:17 UTC = 06:17 Doha, every day
+  workflow_dispatch: {}        # manual run from the Actions tab
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - name: Retrieve, validate and store data
+        id: refresh
+        run: python refresh.py scheduled | tee refresh_output.txt
+        continue-on-error: true
+      - name: Commit updated data file (also records a no-change success)
+        run: |
+          git config user.name "refresh-bot"; git config user.email "refresh-bot@users.noreply.github.com"
+          git add data/latest.json
+          git commit -m "Data refresh $(date -u +%Y-%m-%dT%H:%MZ)" || echo "nothing to commit"
+          git push || true
+      - name: Fail the run if any series failed validation
+        if: steps.refresh.outcome == 'failure'
+        run: exit 1
